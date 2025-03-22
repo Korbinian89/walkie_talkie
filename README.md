@@ -1,6 +1,9 @@
 # walkie_talkie
 Walkie Talkie Python3 Raspberry Pi
 
+- Record audio and publish to MQTT broker
+- Play received audio
+- Currently only sample file is supported
 
 # Setup I2S Mono Amp and Speaker
 Enable Adafruit MAX98357A amplifier in /boot/config.txt
