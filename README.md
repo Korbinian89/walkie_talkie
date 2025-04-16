@@ -2,8 +2,11 @@
 Walkie Talkie Python3 Raspberry Pi
 
 - Record audio and publish to MQTT broker
-- Play received audio
-- Currently only sample file is supported
+- Play received audio 
+- Currently all self-created audio files are received and played due to testing purpose
+- walkie_talkie.py works with button or voice activation
+- Recording is automatically stopped after 3s of silence
+- walkie_talkie_test_file.py just uploads, downloads and plays a pre-defined wav file
 
 # Setup I2S Mono Amp and Speaker
 Enable Adafruit MAX98357A amplifier in /boot/config.txt
