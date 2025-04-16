@@ -46,7 +46,7 @@ def record_and_playback(delay_seconds=1.0, duration=5.0, sample_rate=44100, inpu
     block_size = 1024
     
     # Event für die Synchronisation zwischen Aufnahme- und Wiedergabe-Callbacks
-    event = sd.Event()
+    #event = sd.Event()
     
     # Callback-Funktion für die Audioaufnahme
     def input_callback(indata, frames, time, status):

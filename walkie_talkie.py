@@ -17,9 +17,9 @@ PTT_PIN = 17  # GPIO-Pin für Push-to-Talk-Taste
 LED_PIN = 27  # GPIO-Pin für Status-LED
 FORMAT = pyaudio.paInt16
 CHANNELS = 1
-RATE = 44100
+RATE = 48000
 CHUNK = 1024
-VAD_THRESHOLD = 1000  # Schwellenwert für Spracherkennung
+VAD_THRESHOLD = 500  # Schwellenwert für Spracherkennung
 
 # MQTT-Konfiguration
 MQTT_BROKER = "broker.hivemq.com"  # Öffentlicher Broker für Tests (für Produktion eigenen Server verwenden)
@@ -49,7 +49,9 @@ def blink_led(duration=0.1, count=1):
 def detect_voice_activity(audio_data, threshold=VAD_THRESHOLD):
     """Einfache Spracherkennung basierend auf Amplitude"""
     audio_array = np.frombuffer(audio_data, dtype=np.int16)
-    return np.abs(audio_array).mean() > threshold
+    mean = np.abs(audio_array).mean() 
+    #print(f"Mittelwert Datensatz: {mean}")
+    return mean > threshold
 
 def record_audio():
     """Nimmt Audio auf, wenn Sprache erkannt wird oder Taste gedrückt ist"""
@@ -62,7 +64,7 @@ def record_audio():
         print(f"Index {i}: {dev_info['name']}")
     
     # I2S-Geräteindex (kann je nach Setup variieren)
-    device_index = 1  # Muss möglicherweise angepasst werden
+    device_index = 0  # Muss möglicherweise angepasst werden
     
     # Öffne I2S-Audiostream für Aufnahme
     try:
@@ -85,12 +87,19 @@ def record_audio():
     
     frames = []
     recording = False
+    #recording = True # TODO Aktiviert weil keine Taste
     silence_frames = 0
-    max_silence_frames = int(1.5 * (RATE / CHUNK))  # 1.5 Sekunden Stille beenden die Aufnahme
+    delay_frames = 0
+    max_silence_frames = int(3.0 * (RATE / CHUNK))  # 3 Sekunden Stille beenden die Aufnahme
     
     try:
         while True:
             data = stream.read(CHUNK, exception_on_overflow=False)
+            
+            # skip the first 4 frames - due to noise 
+            if delay_frames < 4:
+                delay_frames += 1
+                continue
             
             # PTT-Taste hat Vorrang
             if GPIO.input(PTT_PIN) == GPIO.LOW:
@@ -121,6 +130,7 @@ def record_audio():
                 
                 # Beende Aufnahme nach bestimmter Stillezeit
                 if silence_frames >= max_silence_frames:
+                    print("Silence Abbruch")
                     break
             
             # Abbruch, wenn zu wenig Daten aufgenommen wurden
@@ -178,7 +188,7 @@ def play_audio_worker():
                 p = pyaudio.PyAudio()
                 
                 # I2S-Geräteindex für Ausgabe (kann variieren)
-                device_index = 2  # Muss möglicherweise angepasst werden
+                device_index = 0  # Muss möglicherweise angepasst werden
                 
                 try:
                     # WAV-Datei laden
@@ -227,6 +237,7 @@ def play_audio_worker():
                 try:
                     if os.path.exists(filename):
                         os.remove(filename)
+                        print(f"Lösche {filename}")
                 except Exception as e:
                     print(f"Fehler beim Löschen der Datei: {e}")
         
@@ -258,9 +269,10 @@ def on_message(client, userdata, msg):
     global audio_queue
     
     try:
+        print("On Message")
         data = json.loads(msg.payload)
         
-        # TODO: Ignoreiere eigene Nachrichten
+        # TODO: Ignoriere eigene Nachrichten
         # Ignoriere eigene Nachrichten
         #if data.get("sender_id") == DEVICE_ID:
         #    return
@@ -272,7 +284,7 @@ def on_message(client, userdata, msg):
         audio_data = base64.b64decode(data.get("audio_data"))
         temp_filename = f"received_{data.get('timestamp')}.wav"
         
-        # TODO: Welcher Name wird empfangen? Name des Files ist der Zeitstempel
+        # Name des Files ist der Zeitstempel
         with open(temp_filename, "wb") as f:
             f.write(audio_data)
         
@@ -326,23 +338,24 @@ def main():
     try:
         while True:
             # Warte auf PTT-Tastendruck oder Voice Activity
-            # TODO: Auskommentieren wenn mikro vorhanden
-            #filename = record_audio()
+            filename = record_audio()
             
             # TODO: Überschreibe weil kein mikro
-            filename = "sample.wav"
+            #filename = "sample.wav"
             
             if filename:
                 # Sende die Audionachricht
+                print(f"Sende Datei: {filename}")
                 send_audio_message(filename)
                 # Lösche die temporäre Datei
-                # TODO: Auskommentieren
-                #try:
-                #    os.remove(filename)
-                #except:
-                #    pass
-            
-            time.sleep(10)  # Kurze Pause um CPU-Last zu reduzieren
+                try:
+                    print(f"Lösche Datei: {filename}")
+                    os.remove(filename)
+                except:
+                    pass
+            print("Sleep start")
+            time.sleep(5)  # Kurze Pause um CPU-Last zu reduzieren
+            print("Sleep ende")
             
     except KeyboardInterrupt:
         print("Programm wird beendet")
