@@ -11,10 +11,14 @@ import uuid
 import threading
 from pydub import AudioSegment
 from pydub.playback import play
+from hardware_config import load_profile, find_audio_device, describe_wiring
+
+# Hardware-Profil (Pi-Modell über WALKIE_PI_MODEL wählen: "pi2" oder "zero2w")
+HW = load_profile()
 
 # Konfiguration
-PTT_PIN = 17  # GPIO-Pin für Push-to-Talk-Taste
-LED_PIN = 27  # GPIO-Pin für Status-LED
+PTT_PIN = HW.ptt_pin  # GPIO-Pin für Push-to-Talk-Taste
+LED_PIN = HW.led_pin  # GPIO-Pin für Status-LED
 FORMAT = pyaudio.paInt16
 CHANNELS = 1
 RATE = 48000
@@ -63,9 +67,10 @@ def record_audio():
         dev_info = p.get_device_info_by_index(i)
         print(f"Index {i}: {dev_info['name']}")
     
-    # I2S-Geräteindex (kann je nach Setup variieren)
-    device_index = 0  # Muss möglicherweise angepasst werden
-    
+    # I2S-Geräteindex (Suche per Name, sonst Fallback aus dem Hardware-Profil)
+    device_index = find_audio_device(p, "input", HW)
+    print(f"Eingabegerät-Index: {device_index}")
+
     # Öffne I2S-Audiostream für Aufnahme
     try:
         stream = p.open(format=FORMAT,
@@ -187,8 +192,8 @@ def play_audio_worker():
                 
                 p = pyaudio.PyAudio()
                 
-                # I2S-Geräteindex für Ausgabe (kann variieren)
-                device_index = 0  # Muss möglicherweise angepasst werden
+                # I2S-Geräteindex für Ausgabe (Suche per Name, sonst Fallback aus dem Hardware-Profil)
+                device_index = find_audio_device(p, "output", HW)
                 
                 try:
                     # WAV-Datei laden
@@ -330,6 +335,7 @@ def main():
     """Hauptfunktion"""
     print(f"Walkie-Talkie gestartet - Geräte-ID: {DEVICE_ID}")
     print(f"Gruppe: {GROUP_ID}")
+    print(describe_wiring(HW))
     
     # Starte den Audio-Player-Thread
     player_thread = threading.Thread(target=play_audio_worker, daemon=True)
