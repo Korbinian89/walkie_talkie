@@ -9,8 +9,6 @@ import base64
 import json
 import uuid
 import threading
-from pydub import AudioSegment
-from pydub.playback import play
 from hardware_config import load_profile, find_audio_device, describe_wiring
 
 # Hardware-Profil (Pi-Modell über WALKIE_PI_MODEL wählen: "pi2" oder "zero2w")
@@ -364,7 +362,11 @@ def main():
 
 if __name__ == "__main__":
     # MQTT-Client initialisieren
-    client = mqtt.Client()
+    # paho-mqtt 2.x braucht die Callback-API-Version, 1.x kennt den Parameter nicht
+    if hasattr(mqtt, "CallbackAPIVersion"):
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION1)
+    else:
+        client = mqtt.Client()
     client.on_connect = on_connect
     client.on_message = on_message
     
